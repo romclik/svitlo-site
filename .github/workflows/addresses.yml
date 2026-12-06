@@ -1,0 +1,20 @@
+name: Update addresses
+on:
+  schedule: [{cron: '0 3 * * 1'}]
+  workflow_dispatch:
+permissions: {contents: write}
+concurrency: {group: dtek-data, cancel-in-progress: false}
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 20}
+      - run: npm install && npx playwright install --with-deps chromium
+      - run: node scripts/scrape.mjs index
+      - run: |
+          git config user.name "dtek-bot" && git config user.email "bot@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || (git commit -m "Update addresses" && git pull --rebase && git push)
