@@ -3,6 +3,7 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs/promises';
 
+await fs.mkdir('data', { recursive: true });
 const MODE = process.argv[2] || 'schedule';
 const BASE = process.env.DTEK_BASE || 'https://www.dtek-kem.com.ua';
 const CITY = process.env.DTEK_CITY || 'м. Київ';
