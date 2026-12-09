@@ -1,6 +1,5 @@
 name: Update schedule
 on:
-  schedule: [{cron: '*/10 * * * *'}]
   workflow_dispatch:
 permissions: {contents: write}
 concurrency: {group: dtek-schedule, cancel-in-progress: false}
