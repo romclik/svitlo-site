@@ -1,9 +1,9 @@
 name: Update schedule
 on:
-  schedule: [{cron: '*/15 * * * *'}]
+  schedule: [{cron: '*/10 * * * *'}]
   workflow_dispatch:
 permissions: {contents: write}
-concurrency: {group: dtek-data, cancel-in-progress: false}
+concurrency: {group: dtek-schedule, cancel-in-progress: false}
 jobs:
   run:
     runs-on: ubuntu-latest
