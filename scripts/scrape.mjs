@@ -64,23 +64,30 @@ async function saveSchedule(j) {
   console.log('schedule.json saved, DTEK update:', out.update);
 }
 
+try {
 await open();
 
 if (MODE === 'schedule') {
   const old = await readJson('data/addresses.json');
-  const street = process.env.SEED_STREET || Object.keys(old?.streets || {})[0] || (await getStreets())[0];
-  await saveSchedule(await homeNum(street));
+  const seeds = process.env.SEED_STREET ? [process.env.SEED_STREET]
+    : Object.keys(old?.streets || {}).slice(0, 3);
+  if (!seeds.length) seeds.push((await getStreets())[0]);
+  let saved = false, lastErr;
+  for (const street of seeds) {
+    try { await saveSchedule(await homeNum(street)); saved = true; break; }
+    catch (e) { lastErr = e; console.warn(`seed "${street}" failed:`, e.message); }
+  }
+  if (!saved) throw lastErr;
 } else {
   const streets = await getStreets();
   const out = (await readJson('data/addresses.json')) || { streets: {} };
-  out.city = CITY; let done = 0, failed = 0, i = 0, last = null;
+  out.city = CITY; let done = 0, failed = 0, i = 0;
   console.log('streets:', streets.length);
   await Promise.all(Array.from({ length: 4 }, async () => {
     while (i < streets.length) {
       const s = streets[i++];
       const j = await homeNum(s);
       if (!j) { failed++; continue; }
-      last = j;
       const houses = {};
       for (const [h, v] of Object.entries(j.data || {})) { const g = v?.sub_type_reason?.[0]; if (g) houses[h] = g; }
       out.streets[s] = houses;
@@ -91,6 +98,7 @@ if (MODE === 'schedule') {
   if (done < streets.length * 0.5) throw new Error('Too many failures, not saving');
   out.updated = new Date().toISOString();
   await fs.writeFile('data/addresses.json', JSON.stringify(out));
-  if (last) await saveSchedule(last).catch(() => {});
 }
-await browser.close();
+} finally {
+  await browser.close();
+}

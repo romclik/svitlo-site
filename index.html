@@ -56,6 +56,7 @@ const LABEL={on:'Світло є',off:'Світла нема :<',maybe:'Можл
 const HOMO={A:'А',B:'В',C:'С',E:'Е',H:'Н',I:'І',K:'К',M:'М',O:'О',P:'Р',T:'Т',X:'Х'};
 const nHouse=s=>String(s).toUpperCase().replace(/\s+/g,'').replace(/[A-Z]/g,c=>HOMO[c]||c);
 const nStreet=s=>s.toLowerCase().replace(/(вулиця|вул\.?|проспект|просп\.?|провулок|пров\.?|бульвар|бульв\.?|площа|пл\.?|шосе|узвіз|набережна|наб\.?)/g,'').replace(/[^а-яіїєґa-z0-9]/g,'');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let ADDR=null, SCHED=null, cur=null;
 
 const load=async f=>{const r=await fetch(`data/${f}?t=${Date.now()}`);if(!r.ok)throw new Error(f);return r.json()};
@@ -90,11 +91,28 @@ function build(group){
   return {days,tl,now};
 }
 
+function dayRows(tl,i,ci,now){
+  const sl=tl.filter(x=>x.day===i);
+  if(!sl.length)return [];
+  if(sl.every(x=>x.st===sl[0].st))return [{st:sl[0].st,all:1}];
+  const changes=sl.filter((x,j)=>x.st!==sl[j-1]?.st);
+  if(i)return changes;
+  return [{st:tl[ci].st,now:1},...changes.filter(x=>x.t>now)];
+}
+
+function noData(msg){
+  document.body.className='on';
+  app.innerHTML=`<h1>Немає даних</h1><p class="foot">${msg}<br><button id="chg">змінити адресу</button></p>`;
+  $('#chg').onclick=()=>showForm(cur);
+}
+
 function render(){
   if(!cur)return;
   const {days,tl,now}=build(cur.group);
+  if(!tl.length)return noData(`Графік для групи ${esc(cur.group)} ще не опубліковано.`);
+  if(now>=tl[tl.length-1].t+18e5)return noData('Дані застаріли, чекаємо на оновлення графіка.');
   let ci=-1;tl.forEach((x,i)=>{if(x.t<=now)ci=i});
-  if(ci<0)return app.innerHTML=`<h1>Немає даних</h1><p class="foot">Графік для групи ${cur.group} ще не опубліковано.</p>`;
+  if(ci<0)return noData(`Графік для групи ${esc(cur.group)} ще не опубліковано.`);
   const st=tl[ci].st, off=st==='off';
   const fi=tl.findIndex((x,i)=>i>ci&&(x.st==='off')!==off);
   let sub,cnt='';
@@ -104,28 +122,29 @@ function render(){
     cnt=d?`${d}д ${h%24}г`:h?`${h}г${mm?' '+mm+'хв':''}`:`${mm} хв`}
   const head=off?'Світла нема':st==='maybe'?'Світло є :|':'Світло є! :D';
   const lists=days.map((d,i)=>{
-    if(!d.s)return `<section class="day"><h2>${i?'Завтра':'Сьогодні'}</h2><div class="row off">Графік ще не опубліковано</div></section>`;
-    const rows=tl.filter((x,k)=>x.day===i&&k>0&&tl[k-1].st!==x.st&&(i||k>=ci||x.t>now?(x.t>now||k===ci):false));
-    const body=(rows.length?rows:[{t:0,st:tl.find(x=>x.day===i).st,all:1}])
-      .map(r=>`<div class="row ${r.st}">${r.all?'Весь день':hm(r.t)} ${LABEL[r.st]}</div>`).join('');
-    return `<section class="day"><h2>${i?'Завтра'+(d.est?' (орієнтовно)':''):'Сьогодні'+(d.est?' (орієнтовно)':'')}</h2>${body}</section>`}).join('');
+    const title=(i?'Завтра':'Сьогодні')+(d.s&&d.est?' (орієнтовно)':'');
+    if(!d.s)return `<section class="day"><h2>${title}</h2><div class="row off">Графік ще не опубліковано</div></section>`;
+    const body=dayRows(tl,i,ci,now).map(r=>{
+      const when=r.all?'Весь день':r.now?'Зараз':hm(r.t);
+      return `<div class="row ${r.st}">${when} ${LABEL[r.st]}</div>`}).join('');
+    return `<section class="day"><h2>${title}</h2>${body}</section>`}).join('');
   document.body.className=off?'off':'on';
   $('meta[name=theme-color]').content=off?'#333333':'#FFECD2';
   app.innerHTML=`<div class="hero ${off?'off':'on'}"><h1>${head}</h1><div class="sub">${sub}</div><div class="count">${cnt}</div></div>${lists}
-  <div class="foot">${cur.street}, ${cur.house} · група ${cur.group}<br>Графік оновлено: ${SCHED.update||'—'} · <button id="chg">змінити адресу</button></div>`;
+  <div class="foot">${esc(cur.street)}, ${esc(cur.house)} · група ${esc(cur.group)}<br>Графік оновлено: ${esc(SCHED.update||'—')} · <button id="chg">змінити адресу</button></div>`;
   $('#chg').onclick=()=>showForm(cur);
 }
 
 function showForm(prev){
   document.body.className='on';cur=null;
   app.innerHTML=`<form id="f" autocomplete="off"><h1>Де ви живете?</h1>
-  <div class="field"><input id="st" placeholder="Вулиця" value="${prev?prev.street:''}" aria-label="Вулиця"><div class="sug" id="sug" hidden></div></div>
-  <input id="hs" placeholder="Будинок" value="${prev?prev.house:''}" aria-label="Будинок">
+  <div class="field"><input id="st" placeholder="Вулиця" value="${esc(prev?prev.street:'')}" aria-label="Вулиця"><div class="sug" id="sug" hidden></div></div>
+  <input id="hs" placeholder="Будинок" value="${esc(prev?prev.house:'')}" aria-label="Будинок">
   <div class="err" id="err" role="alert"></div><button class="go">Показати</button></form>`;
   const st=$('#st'),sug=$('#sug'),names=Object.keys(ADDR.streets);
   const show=()=>{const n=nStreet(st.value);if(n.length<2){sug.hidden=true;return}
     const m=names.filter(k=>nStreet(k).includes(n)).slice(0,8);
-    sug.innerHTML=m.map(k=>`<div>${k}</div>`).join('');sug.hidden=!m.length;
+    sug.innerHTML=m.map(k=>`<div>${esc(k)}</div>`).join('');sug.hidden=!m.length;
     sug.querySelectorAll('div').forEach(d=>d.onmousedown=e=>{e.preventDefault();st.value=d.textContent;sug.hidden=true;$('#hs').focus()})};
   st.oninput=show;st.onblur=()=>sug.hidden=true;
   $('#f').onsubmit=e=>{e.preventDefault();const r=findGroup(st.value.trim(),$('#hs').value);
