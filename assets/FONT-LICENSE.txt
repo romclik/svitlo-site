@@ -1,0 +1,4 @@
+Montserrat ExtraBold (subset, static instance) — Copyright 2011 The Montserrat Project Authors
+(https://github.com/JulietaUla/Montserrat). Licensed under the SIL Open Font License, Version 1.1:
+https://openfontlicense.org
+Used only to draw the schedule pictures sent to Telegram.

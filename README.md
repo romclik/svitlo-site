@@ -18,3 +18,6 @@ GitHub's own cron is slow and unreliable, so the schedule is triggered externall
 3. The workflow also has a fallback GitHub cron every 3 hours.
 
 Local run (if DTEK blocks GitHub's servers): `npm install && npx playwright install chromium && node scripts/scrape.mjs index`, then commit `data/`.
+
+## Telegram notifications
+See [TELEGRAM.md](TELEGRAM.md).

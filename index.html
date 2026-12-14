@@ -36,6 +36,7 @@ input{width:100%;padding:14px 16px;border-radius:14px;border:3px solid var(--ora
 input::placeholder{color:var(--gray)}
 input:focus-visible{box-shadow:0 0 0 3px var(--gray)}
 .go{background:var(--orange);color:#fff;border:0;border-radius:14px;padding:14px;font-size:min(5.5cqw,28px);cursor:pointer}
+.tg{display:block;text-align:center;text-decoration:none;margin:-3cqw 0 9cqw}
 .sug{position:absolute;left:0;right:0;top:100%;z-index:5;background:var(--bg);border:3px solid var(--orange);border-radius:14px;margin-top:4px;overflow:hidden}
 .sug div{padding:10px 16px;font-size:min(4.8cqw,24px);color:var(--text);cursor:pointer}
 .sug div:hover,.sug div.act{background:var(--orange);color:#fff}
@@ -46,6 +47,8 @@ input:focus-visible{box-shadow:0 0 0 3px var(--gray)}
 <body>
 <main id="app"></main>
 <script>
+// Telegram bot username without @ (from @BotFather), e.g. 'svitlo_kyiv_bot'. Leave empty to hide the button.
+const TG_BOT='svitlosite_notify_bot';
 const KYIV='Europe/Kyiv', $=s=>document.querySelector(s), app=$('#app');
 const hmF=new Intl.DateTimeFormat('en-GB',{timeZone:KYIV,hour:'numeric',minute:'2-digit',hourCycle:'h23'});
 const wdF=new Intl.DateTimeFormat('en-US',{timeZone:KYIV,weekday:'short'});
@@ -128,9 +131,10 @@ function render(){
       const when=r.all?'Весь день':r.now?'Зараз':hm(r.t);
       return `<div class="row ${r.st}">${when} ${LABEL[r.st]}</div>`}).join('');
     return `<section class="day"><h2>${title}</h2>${body}</section>`}).join('');
+  const tgBtn=TG_BOT?`<a class="go tg" href="https://t.me/${esc(TG_BOT)}?start=${esc(cur.group.replace('.','_'))}" target="_blank" rel="noopener">🔔 Сповіщення в Telegram</a>`:'';
   document.body.className=off?'off':'on';
   $('meta[name=theme-color]').content=off?'#333333':'#FFECD2';
-  app.innerHTML=`<div class="hero ${off?'off':'on'}"><h1>${head}</h1><div class="sub">${sub}</div><div class="count">${cnt}</div></div>${lists}
+  app.innerHTML=`<div class="hero ${off?'off':'on'}"><h1>${head}</h1><div class="sub">${sub}</div><div class="count">${cnt}</div></div>${lists}${tgBtn}
   <div class="foot">${esc(cur.street)}, ${esc(cur.house)} · група ${esc(cur.group)}<br>Графік оновлено: ${esc(SCHED.update||'—')} · <button id="chg">змінити адресу</button></div>`;
   $('#chg').onclick=()=>showForm(cur);
 }
