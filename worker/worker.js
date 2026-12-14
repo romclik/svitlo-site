@@ -143,11 +143,12 @@ function parseGroup(s) {
 const short = g => g.replace('GPV', '');
 
 // ───────── Telegram bot ─────────
-const HELP = (env) =>
+const HELP = () =>
   'Привіт! 👋 Я надсилаю сповіщення про світло в Києві за графіками ДТЕК:\n' +
   '🟡 світло є / ⚫ світла нема, ⚠️ попередження за 30 хв, 🔄 зміни графіка з картинкою.\n\n' +
-  'Щоб підписатися, відкрийте сайт, введіть свою адресу та натисніть «Сповіщення в Telegram» — я одразу вас підпишу.\n' +
-  'Або просто надішліть номер своєї черги, наприклад: 2.1\n\n' +
+  'Як підписатися:\n' +
+  '1) Надішліть мені номер своєї черги, наприклад: 2.1\n' +
+  '2) Або на сайті введіть адресу й натисніть «Сповіщення в Telegram», а тут натисніть «Запустити» / Start — підпишу автоматично.\n\n' +
   '/status — поточний стан\n/stop — відписатися';
 
 async function subscribe(env, chat, group) {
@@ -179,7 +180,9 @@ async function onUpdate(env, u) {
       const g = parseGroup(arg);
       if (g) return subscribe(env, chat, g);
       const site = (env.SITE_URL || '').trim();
-      return say(env, chat, HELP(env), site ? { reply_markup: { inline_keyboard: [[{ text: '🌐 Відкрити сайт', url: site }]] } } : {});
+      const cur = (await env.KV.getWithMetadata('u:' + chat)).metadata?.g;
+      if (cur) return say(env, chat, `Ви вже підписані на групу ${short(cur)} ✅\nЩоб змінити групу — надішліть новий номер, наприклад 3.1\n\n/status — стан, /stop — відписатися`);
+      return say(env, chat, HELP(), site ? { reply_markup: { inline_keyboard: [[{ text: '🌐 Відкрити сайт', url: site }]] } } : {});
     }
     if (name === 'stop') {
       await env.KV.delete('u:' + chat);
@@ -192,7 +195,7 @@ async function onUpdate(env, u) {
       let S; try { S = await getSchedule(env); } catch { return say(env, chat, 'Не вдалося отримати графік, спробуйте пізніше.'); }
       return say(env, chat, `Група ${short(g)}\n${statusText(S, g, Date.now())}`);
     }
-    return say(env, chat, HELP(env));
+    return say(env, chat, HELP());
   }
 
   const g = parseGroup(text);
