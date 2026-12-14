@@ -251,7 +251,17 @@ export default {
 
     if (url.pathname === '/webhook' && req.method === 'POST') {
       if (req.headers.get('x-telegram-bot-api-secret-token') !== await hookSecret(env)) return new Response('forbidden', { status: 403 });
-      try { await onUpdate(env, await req.json()); } catch (e) { console.error('update failed', e); }
+      let u = null;
+      try { u = await req.json(); await onUpdate(env, u); }
+      catch (e) {
+        console.error('update failed', e);
+        const chat = u?.message?.chat?.id;
+        if (chat) {
+          const why = String(e?.message || e).replace(env.BOT_TOKEN || '\u0000', '***').slice(0, 200);
+          const hint = !env.KV ? '\nНе підключено сховище KV: у Cloudflare → Worker → Bindings має бути KV namespace зі змінною KV.' : '';
+          await say(env, chat, `⚠️ Технічна помилка: ${why}${hint}`).catch(() => {});
+        }
+      }
       return new Response('ok');
     }
 
@@ -267,7 +277,12 @@ export default {
         { command: 'help', description: 'Допомога' },
       ] });
       const me = await tg(env, 'getMe', {});
-      return json({ webhook: hook, commands: cmds, bot: me.result?.username });
+      const checks = { BOT_TOKEN: !!env.BOT_TOKEN, ADMIN_KEY: !!env.ADMIN_KEY, SITE_URL: env.SITE_URL || 'MISSING', KV_binding: !!env.KV };
+      try { await env.KV.put('selftest', '1'); await env.KV.delete('selftest'); checks.KV_write = 'ok'; }
+      catch (e) { checks.KV_write = 'FAILED: ' + (e?.message || e); }
+      try { const S = await getSchedule(env); checks.schedule = `ok, ${allGroups(S).size} groups`; }
+      catch (e) { checks.schedule = 'FAILED: ' + (e?.message || e); }
+      return json({ webhook: hook, commands: cmds, bot: me.result?.username, checks });
     }
 
     if (url.pathname === '/subscribers') {
